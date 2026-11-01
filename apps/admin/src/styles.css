@@ -1,0 +1,61 @@
+/* خطوط ثمانية تُنسخ إلى public/fonts عند النشر إن وُجدت، وإلا يُستخدم IBM Plex Sans Arabic */
+@font-face { font-family: 'Thmanyah Text'; src: url('/fonts/thmanyahseriftext-Regular.otf'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Thmanyah Text'; src: url('/fonts/thmanyahseriftext-Medium.otf'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Thmanyah Text'; src: url('/fonts/thmanyahseriftext-Bold.otf'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Thmanyah Display'; src: url('/fonts/thmanyahserifdisplay-Bold.otf'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Thmanyah Display'; src: url('/fonts/thmanyahserifdisplay-Black.otf'); font-weight: 900; font-display: swap; }
+
+:root {
+  --primary: #0F5B52; --primary-dark: #0A433C; --primary-soft: #E3EFEC;
+  --bg: #F3F5F4; --surface: #FFFFFF; --border: #DDE3E1; --border-strong: #C9D2CF; --divider: #EEF2F1;
+  --text: #13211E; --muted: #5A6864;
+  --blue: #1F5FA8; --blue-soft: #E6EEF8; --orange: #9E440B; --orange-soft: #FBEBDD; --red: #B42318; --red-soft: #FDECEA;
+  --font: 'Thmanyah Text', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-display: 'Thmanyah Display', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; }
+h1 { font-size: 26px; } h2 { font-size: 20px; } h3 { font-size: 16px; }
+a { color: var(--primary); } a:hover { color: var(--primary-dark); }
+.muted { color: var(--muted); font-size: 13px; }
+.layout { display: flex; flex-wrap: wrap; min-height: 100vh; }
+.side { flex: 1 1 220px; max-width: 260px; background: var(--primary); color: #fff; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; }
+.side .brand { font-family: var(--font-display); font-size: 18px; font-weight: 700; padding: 0 8px 14px; }
+.side button { all: unset; cursor: pointer; padding: 11px 12px; border-radius: 10px; font-weight: 500; }
+.side button:hover { background: rgba(255,255,255,0.08); }
+.side button.on { background: #fff; color: var(--primary); font-weight: 700; }
+.side .spacer { flex: 1; }
+.main { flex: 999 1 560px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.stat .n { font-family: var(--font-display); font-size: 30px; font-weight: 900; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--divider); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: 13px; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--bg); }
+.badge { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--divider); }
+.badge.blue { background: var(--blue-soft); color: var(--blue); } .badge.orange { background: var(--orange-soft); color: var(--orange); }
+.badge.green { background: var(--primary-soft); color: var(--primary); } .badge.red { background: var(--red-soft); color: var(--red); }
+label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 14px; flex: 1 1 200px; }
+input, select, textarea { font: inherit; height: 44px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: #fff; color: var(--text); }
+textarea { height: 80px; padding: 10px 12px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+.btn { font: inherit; font-weight: 700; height: 44px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn.outline { background: #fff; color: var(--primary); }
+.btn.danger { background: #fff; color: var(--red); border-color: var(--border); }
+.btn.small { height: 34px; padding: 0 12px; font-size: 13px; }
+.error { color: var(--red); font-weight: 500; }
+.ok { color: var(--primary); font-weight: 500; }
+.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.login .card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; padding: 28px; }
+.panel { display: flex; flex-direction: column; gap: 12px; }
+.timeline { margin: 0; padding: 0 18px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.checks { display: flex; gap: 14px; flex-wrap: wrap; font-weight: 500; }
+.checks label { display: flex; gap: 6px; align-items: center; }
+.checks input { height: 18px; width: 18px; }
+@media (max-width: 720px) { .side { max-width: none; flex-direction: row; flex-wrap: wrap; } .side .spacer { display: none; } .main { padding: 16px; } }

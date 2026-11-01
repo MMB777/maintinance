@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function role() { return request.auth != null ? request.auth.token.get('role', 'customer') : ''; }
+    function isStaff() { return role() in ['technician', 'supervisor', 'admin']; }
+
+    // صور البلاغات: كل مستخدم يرفع داخل مجلده فقط، والموظفون يقرؤون
+    match /uploads/{uid}/{file} {
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow read: if request.auth != null && (request.auth.uid == uid || isStaff());
+    }
+
+    // شعار الشركة: يظهر للجميع، ويعدله المدير فقط
+    match /company/{file} {
+      allow read: if true;
+      allow write: if role() == 'admin'
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

@@ -1,0 +1,68 @@
+name: بناء تطبيقات أندرويد
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', '.github/workflows/build-android.yml']
+
+jobs:
+  build:
+    name: تطبيق ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [customer, staff]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: ملف إعدادات Firebase
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GS" ]; then echo "::error::أضف السر GOOGLE_SERVICES_JSON (راجع README)"; exit 1; fi
+          printf '%s' "$GS" > google-services.json
+
+      - run: npm ci
+
+      - name: توليد مشروع أندرويد
+        run: npx expo prebuild -p android --clean --no-install
+
+      - name: بناء ملف APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: بصمة SHA للتسجيل في Firebase
+        if: matrix.variant == 'customer'
+        working-directory: apps/mobile/android
+        run: |
+          {
+            echo "### بصمات التوقيع — أضفها في Firebase لتطبيقَي أندرويد"
+            echo '```'
+            keytool -list -v -keystore app/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1|SHA256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raza-${{ matrix.variant }}-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

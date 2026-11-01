@@ -1,0 +1,17 @@
+node_modules/
+dist/
+lib/
+*.log
+.DS_Store
+# ملفات تُولَّد وقت البناء
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/admin/public/fonts/
+# أسرار لا تُرفع للمستودع
+google-services.json
+GoogleService-Info.plist
+*.keystore
+!apps/mobile/android/app/debug.keystore
+service-account*.json
+.env*
