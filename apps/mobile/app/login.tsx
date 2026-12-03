@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { router } from 'expo-router';
 import { signInWithEmailAndPassword, signInWithPhoneNumber } from '@react-native-firebase/auth';
 import { auth, authError } from '../src/fb';
@@ -62,9 +62,13 @@ export default function Login() {
       }
     >
       <Row gap={12} style={{ marginTop: 8 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="tool" size={22} color="#FFFFFF" />
-        </View>
+        {company.logoUrl ? (
+          <Image source={{ uri: company.logoUrl }} style={{ width: 56, height: 56, borderRadius: 14 }} resizeMode="contain" accessibilityLabel={`شعار ${company.nameAr}`} />
+        ) : (
+          <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="tool" size={26} color="#FFFFFF" />
+          </View>
+        )}
         <T v="h3">{company.nameAr}</T>
       </Row>
       <View style={{ gap: 6, marginTop: 20 }}>
