@@ -17,3 +17,4 @@ service-account*.json
 .env*
 apps/mobile/dist-customer/
 apps/mobile/dist-staff/
+supabase/.temp/
