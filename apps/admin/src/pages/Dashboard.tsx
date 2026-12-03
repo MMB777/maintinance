@@ -1,15 +1,14 @@
-import { collection, limit, orderBy, query } from 'firebase/firestore';
-import { db } from '../fb';
-import { CATEGORY_LABEL, STATUS, fmt } from '../labels';
+import { fetchOrders } from '../rows';
+import { CATEGORY_LABEL, STATUS, fmt, toDate } from '../labels';
 import type { Order } from '../types';
-import { useCol } from '../useCol';
+import { useTable } from '../useTable';
 
 export default function Dashboard() {
-  const { items, loading } = useCol<Order>(() => query(collection(db, 'workOrders'), orderBy('createdAt', 'desc'), limit(300)));
+  const { items, loading } = useTable<Order>('work_orders', fetchOrders(300));
   const today = new Date().toDateString();
   const count = (s: string) => items.filter((o) => o.status === s).length;
   const stats = [
-    { label: 'بلاغات اليوم', n: items.filter((o) => o.createdAt?.toDate().toDateString() === today).length },
+    { label: 'بلاغات اليوم', n: items.filter((o) => toDate(o.createdAt)?.toDateString() === today).length },
     { label: 'بانتظار التوجيه', n: count('pending_dispatch') },
     { label: 'بانتظار قبول الفني', n: count('awaiting_acceptance') },
     { label: 'قبِلها الفنيون', n: count('accepted') },

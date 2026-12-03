@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { doc, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
-import { db } from '../src/fb';
+import { supabase } from '../src/supabase';
 import { useAuth } from '../src/auth';
 import { useCompany } from '../src/company';
 import { C } from '../src/theme';
@@ -9,7 +8,7 @@ import { Button, Choice, Field, Screen, T } from '../src/ui';
 
 /** أول دخول للعميل: الاسم ونوع الحساب */
 export default function ProfileSetup() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const company = useCompany();
   const [name, setName] = useState('');
   const [type, setType] = useState<'individual' | 'company'>('individual');
@@ -24,17 +23,16 @@ export default function ProfileSetup() {
     if (!user?.phoneNumber) return;
     setBusy(true);
     try {
-      await setDoc(doc(db, 'customers', user.phoneNumber), {
+      const { error: err } = await supabase.from('customers').insert({
         phone: user.phoneNumber,
+        user_id: user.uid,
         name: n,
         type,
-        vatNumber: type === 'company' ? vat : '',
-        addresses: [],
-        fcmTokens: [],
+        vat_number: type === 'company' ? vat : '',
         source: 'app',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
+      if (err && err.code !== '23505') throw err;
+      await refreshProfile();
       router.replace('/customer/home');
     } catch {
       setError('تعذر الحفظ، تحقق من الإنترنت');

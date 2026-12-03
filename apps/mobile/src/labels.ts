@@ -47,7 +47,12 @@ export const AVAILABILITY: Record<'available' | 'busy' | 'off', { label: string;
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
-export const toDate = (t: Ts | null | undefined): Date | null => (t ? t.toDate() : null);
+export const toDate = (t: Ts | null | undefined): Date | null => {
+  if (!t) return null;
+  // تقصير أجزاء الثانية إلى 3 أرقام حتى تقرأها كل الأجهزة
+  const d = new Date(String(t).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1'));
+  return isNaN(d.getTime()) ? null : d;
+};
 
 export function fmtTime(d: Date | null): string {
   if (!d) return '';

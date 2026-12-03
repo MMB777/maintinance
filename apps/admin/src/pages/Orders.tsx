@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
-import { collection, limit, orderBy, query } from 'firebase/firestore';
-import { db } from '../fb';
-import { CATEGORY_LABEL, STATUS, TIMELINE_LABEL, downloadCsv, fmt, localPhone } from '../labels';
+import { fetchOrders } from '../rows';
+import { CATEGORY_LABEL, STATUS, TIMELINE_LABEL, downloadCsv, fmt, localPhone, toDate } from '../labels';
 import type { Order } from '../types';
-import { useCol } from '../useCol';
+import { useTable } from '../useTable';
 
 export default function Orders() {
-  const { items, loading } = useCol<Order>(() => query(collection(db, 'workOrders'), orderBy('createdAt', 'desc'), limit(1000)));
+  const { items, loading } = useTable<Order>('work_orders', fetchOrders(1000));
   const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Order | null>(null);
@@ -43,7 +42,7 @@ export default function Orders() {
           {open.location?.lat != null ? <a href={`https://www.google.com/maps/search/?api=1&query=${open.location.lat},${open.location.lng}`} target="_blank" rel="noreferrer">فتح الموقع في الخرائط</a> : null}
           <h3>مسار البلاغ</h3>
           <ol className="timeline">
-            {[...(open.timeline ?? [])].sort((a, b) => a.at.toMillis() - b.at.toMillis()).map((t, i) => (
+            {[...(open.timeline ?? [])].sort((a, b) => (toDate(a.at)?.getTime() ?? 0) - (toDate(b.at)?.getTime() ?? 0)).map((t, i) => (
               <li key={i}>{`${TIMELINE_LABEL[t.type] ?? t.type} — ${fmt(t.at)} — ${t.byName}${t.note ? ` (${t.note})` : ''}`}</li>
             ))}
           </ol>

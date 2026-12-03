@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { collection, limit, orderBy, query } from 'firebase/firestore';
-import { db } from '../fb';
+import { fetchCustomers } from '../rows';
 import { downloadCsv, fmt, localPhone } from '../labels';
 import type { Customer } from '../types';
-import { useCol } from '../useCol';
+import { useTable } from '../useTable';
 
 export default function Customers() {
-  const { items, loading } = useCol<Customer>(() => query(collection(db, 'customers'), orderBy('createdAt', 'desc'), limit(2000)));
+  const { items, loading } = useTable<Customer>('customers', fetchCustomers);
   const [q, setQ] = useState('');
   const list = items.filter((c) => !q.trim() || c.name?.includes(q.trim()) || localPhone(c.phone).includes(q.trim()));
   return (

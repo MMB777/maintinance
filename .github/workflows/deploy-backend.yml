@@ -1,0 +1,88 @@
+name: نشر قاعدة البيانات والخادم
+
+# يرفع الجداول وقواعد الحماية ودوال الخادم إلى Supabase، ثم ينشئ حسابات البداية
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/deploy-backend.yml']
+
+concurrency: backend
+
+jobs:
+  deploy:
+    name: نشر الخادم
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'lsovuvpvknktmhwnqkgh' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: التحقق من الأسرار
+        run: |
+          missing=""
+          [ -z "$SUPABASE_ACCESS_TOKEN" ] && missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -z "$SUPABASE_DB_PASSWORD" ] && missing="$missing SUPABASE_DB_PASSWORD"
+          if [ -n "$missing" ]; then echo "::error::أسرار ناقصة في GitHub:$missing"; exit 1; fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+
+      - name: ربط المشروع
+        run: supabase link --project-ref "$PROJECT_REF"
+
+      - name: رفع الجداول وقواعد الحماية
+        run: supabase db push --yes
+
+      - name: أسرار دوال الخادم
+        env:
+          FCM: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          # رمز إعداد جديد في كل نشر يُستخدم لإنشاء حسابات البداية فقط
+          code="$(openssl rand -hex 24)"
+          echo "::add-mask::$code"
+          echo "SETUP_CODE=$code" >> "$GITHUB_ENV"
+          supabase secrets set --project-ref "$PROJECT_REF" SETUP_CODE="$code"
+          if [ -n "$FCM" ]; then
+            supabase secrets set --project-ref "$PROJECT_REF" FCM_SERVICE_ACCOUNT="$(printf '%s' "$FCM" | jq -c .)"
+          else
+            echo "::notice::الإشعارات غير مفعّلة بعد (السر FIREBASE_SERVICE_ACCOUNT غير مضاف)"
+          fi
+
+      - name: رفع دوال الخادم
+        run: supabase functions deploy --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+
+      - name: إنشاء حسابات البداية
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+        run: |
+          if [ -z "$SEED_PASSWORD" ]; then echo "::notice::لم تُنشأ حسابات البداية (السر SEED_PASSWORD غير مضاف)"; exit 0; fi
+          body=$(jq -n --arg p "$SEED_PASSWORD" '{
+            action: "bootstrap", password: $p,
+            staff: [
+              {empId: "A-0001", name: "مدير النظام", phone: "0500000001", role: "admin"},
+              {empId: "S-1001", name: "مشرف تجريبي", phone: "0500000002", role: "supervisor"},
+              {empId: "T-1001", name: "فني تكييف وكهرباء", phone: "0500000003", role: "technician", specialties: ["ac", "electric"]},
+              {empId: "T-1002", name: "فني سباكة وصيانة عامة", phone: "0500000004", role: "technician", specialties: ["plumbing", "other"]}
+            ]}')
+          # الانتظار حتى تقرأ الدالة رمز الإعداد الجديد
+          for i in 1 2 3 4 5 6; do
+            sleep 15
+            res=$(curl -s -w '\n%{http_code}' -X POST "https://$PROJECT_REF.supabase.co/functions/v1/staff-admin" \
+              -H "Content-Type: application/json" -H "x-setup-code: $SETUP_CODE" -d "$body")
+            status=$(echo "$res" | tail -1)
+            echo "$res" | head -1
+            if [ "$status" = "200" ]; then
+              {
+                echo "### حسابات البداية"
+                echo "الرقم الوظيفي للمدير A-0001، والمشرف S-1001، والفنيين T-1001 و T-1002"
+                echo "كلمة المرور هي قيمة السر SEED_PASSWORD (غيّرها من لوحة الإدارة بعد أول دخول)"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::تعذر إنشاء حسابات البداية"; exit 1

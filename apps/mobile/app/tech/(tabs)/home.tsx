@@ -1,8 +1,8 @@
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { doc, serverTimestamp, updateDoc } from '@react-native-firebase/firestore';
-import { db } from '../../../src/fb';
+import { say } from '../../../src/dialog';
+import { rpc } from '../../../src/supabase';
 import { useAuth } from '../../../src/auth';
 import { useNow } from '../../../src/hooks';
 import { AVAILABILITY, OPEN_STATUSES, remaining } from '../../../src/labels';
@@ -11,7 +11,7 @@ import { C } from '../../../src/theme';
 import { Avatar, Badge, Empty, Loading, OrderCard, Row, Section, SwitchRow, T } from '../../../src/ui';
 
 export default function TechHome() {
-  const { staff, user } = useAuth();
+  const { staff, user, refreshProfile } = useAuth();
   const now = useNow(1000);
   const { loading, items } = useTechOrders(user?.uid);
   const waiting = items.filter((o) => o.status === 'awaiting_acceptance' && remaining(o.acceptDeadline, now));
@@ -22,9 +22,10 @@ export default function TechHome() {
   async function toggle(v: boolean) {
     if (!user) return;
     try {
-      await updateDoc(doc(db, 'staff', user.uid), { availability: v ? 'available' : 'off', updatedAt: serverTimestamp() });
+      await rpc('set_availability', { p_value: v ? 'available' : 'off' });
+      await refreshProfile();
     } catch {
-      Alert.alert('تعذر تحديث الحالة');
+      say('تعذر تحديث الحالة');
     }
   }
 

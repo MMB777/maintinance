@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { call } from '../../src/fb';
 import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, PREFERRED, normPhone } from '../../src/labels';
 import { C } from '../../src/theme';
 import type { Category, Preferred } from '../../src/types';
 import { Button, Card, Choice, Field, Screen, SwitchRow, T } from '../../src/ui';
+import { rpc } from '../../src/supabase';
 
 /** بلاغ هاتفي يسجله المشرف نيابة عن العميل */
 export default function NewOrder() {
@@ -28,7 +28,7 @@ export default function NewOrder() {
     setError(null);
     setBusy(true);
     try {
-      const res = await call<{ id: string }>('submitReport', {
+      const res = await rpc<{ id: string }>('submit_report', { p: {
         customer: { phone: p, name: name.trim() },
         category,
         description: description.trim(),
@@ -36,7 +36,7 @@ export default function NewOrder() {
         preferredTime: preferred,
         location: { text: address.trim(), lat: null, lng: null },
         photos: [],
-      });
+      } });
       router.replace(`/sup/assign/${res.id}`);
     } catch (e: any) {
       setError(e.message);

@@ -35,9 +35,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   newArchEnabled: true,
+  web: { output: 'single', bundler: 'metro', name: IS_STAFF ? 'رازا - الموظفين' : 'رازا للصيانة' },
   android: {
     package: IS_STAFF ? 'com.mbilal.maintenance.staff' : 'com.mbilal.maintenance.customer',
     versionCode: 1,
+    // ملف Firebase للإشعارات فقط (يُضاف من أسرار GitHub وقت البناء)
     googleServicesFile: './google-services.json',
     adaptiveIcon: { backgroundColor: '#0F5B52' },
     permissions: [

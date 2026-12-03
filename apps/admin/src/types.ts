@@ -1,4 +1,5 @@
-import type { Timestamp } from 'firebase/firestore';
+/** وقت بصيغة ISO */
+type Timestamp = string;
 
 export interface Order {
   id: string; number: string; category: string; description: string; priority: string; status: string; source: string;

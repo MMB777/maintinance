@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth, staffEmail } from '../fb';
+import { staffEmail, supabase } from '../sb';
 
 export default function Login({ company }: { company: string }) {
   const [empId, setEmpId] = useState('');
@@ -13,9 +12,10 @@ export default function Login({ company }: { company: string }) {
     setError('');
     setBusy(true);
     try {
-      await signInWithEmailAndPassword(auth, staffEmail(empId), password);
-    } catch {
-      setError('الرقم الوظيفي أو كلمة المرور غير صحيحة');
+      const { error: err } = await supabase.auth.signInWithPassword({ email: staffEmail(empId), password });
+      if (err) throw err;
+    } catch (err: any) {
+      setError(err?.code === 'user_banned' ? 'هذا الحساب موقوف' : 'الرقم الوظيفي أو كلمة المرور غير صحيحة');
     } finally {
       setBusy(false);
     }

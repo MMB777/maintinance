@@ -1,4 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
 
 export const CATEGORIES = ['ac', 'electric', 'plumbing', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -22,9 +21,16 @@ export const TIMELINE_LABEL: Record<string, string> = {
 export const ROLE_LABEL: Record<string, string> = { technician: 'فني', supervisor: 'مشرف', admin: 'مدير النظام' };
 export const AVAILABILITY: Record<string, string> = { available: 'متاح', busy: 'مشغول', off: 'غير متاح' };
 
-export function fmt(t: Timestamp | null | undefined): string {
+export const toDate = (t: string | null | undefined): Date | null => {
+  if (!t) return null;
+  const d = new Date(String(t).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1'));
+  return isNaN(d.getTime()) ? null : d;
+};
+
+export function fmt(t: string | null | undefined): string {
   if (!t) return '';
-  const d = t.toDate();
+  const d = toDate(t);
+  if (!d) return '—';
   const h = d.getHours();
   return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`;
 }

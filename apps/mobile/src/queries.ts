@@ -1,23 +1,50 @@
-import { collection, limit, orderBy, query, where } from '@react-native-firebase/firestore';
-import { db } from './fb';
 import { useLive } from './hooks';
+import { toOrder, toStaff } from './rows';
+import { rows, supabase } from './supabase';
 import type { Staff, WorkOrder } from './types';
+
+const ORDERS = 'work_orders';
 
 export const useCustomerOrders = (phone: string | null | undefined) =>
   useLive<WorkOrder>(
-    () => (phone ? query(collection(db, 'workOrders'), where('customerPhone', '==', phone), orderBy('createdAt', 'desc'), limit(50)) : null),
+    ORDERS,
+    phone
+      ? async () => rows(await supabase.from(ORDERS).select('*').eq('customer_phone', phone).order('created_at', { ascending: false }).limit(50)).map(toOrder)
+      : null,
     [phone],
   );
 
 export const useTechOrders = (uid: string | null | undefined) =>
   useLive<WorkOrder>(
-    () => (uid ? query(collection(db, 'workOrders'), where('technicianId', '==', uid), orderBy('updatedAt', 'desc'), limit(40)) : null),
+    ORDERS,
+    uid
+      ? async () => rows(await supabase.from(ORDERS).select('*').eq('technician_id', uid).order('updated_at', { ascending: false }).limit(40)).map(toOrder)
+      : null,
     [uid],
   );
 
 /** آخر البلاغات للمشرف (التصفية تتم في الشاشة) */
 export const useAllOrders = () =>
-  useLive<WorkOrder>(() => query(collection(db, 'workOrders'), orderBy('createdAt', 'desc'), limit(200)), []);
+  useLive<WorkOrder>(
+    ORDERS,
+    async () => rows(await supabase.from(ORDERS).select('*').order('created_at', { ascending: false }).limit(200)).map(toOrder),
+    [],
+  );
+
+/** بلاغ واحد يتحدث تلقائيًا */
+export function useOrder(id: string | null | undefined) {
+  const s = useLive<WorkOrder>(
+    ORDERS,
+    id ? async () => rows(await supabase.from(ORDERS).select('*').eq('id', id).limit(1)).map(toOrder) : null,
+    [id],
+    id ? `id=eq.${id}` : undefined,
+  );
+  return { loading: s.loading, data: s.items[0] ?? null };
+}
 
 export const useTechnicians = () =>
-  useLive<Staff>(() => query(collection(db, 'staff'), where('role', '==', 'technician'), where('active', '==', true)), []);
+  useLive<Staff>(
+    'profiles',
+    async () => rows(await supabase.from('profiles').select('*').eq('role', 'technician').eq('active', true).order('name')).map(toStaff),
+    [],
+  );

@@ -9,16 +9,17 @@
     "prebuild:customer": "APP_VARIANT=customer expo prebuild -p android --clean",
     "prebuild:staff": "APP_VARIANT=staff expo prebuild -p android --clean",
     "android": "expo run:android",
-    "ios": "expo run:ios"
+    "ios": "expo run:ios",
+    "web:customer": "APP_VARIANT=customer expo export -p web --clear --output-dir dist-customer",
+    "web:staff": "APP_VARIANT=staff expo export -p web --clear --output-dir dist-staff"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
     "@expo/vector-icons": "^15.1.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-firebase/app": "23.8.8",
-    "@react-native-firebase/auth": "23.8.8",
-    "@react-native-firebase/firestore": "23.8.8",
-    "@react-native-firebase/functions": "23.8.8",
     "@react-native-firebase/messaging": "23.8.8",
-    "@react-native-firebase/storage": "23.8.8",
+    "@supabase/supabase-js": "^2.120.0",
     "expo": "54.0.38",
     "expo-build-properties": "~1.0.10",
     "expo-constants": "~18.0.14",
@@ -36,7 +37,9 @@
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
     "react-native-safe-area-context": "~5.6.0",
-    "react-native-screens": "~4.16.0"
+    "react-native-screens": "~4.16.0",
+    "react-native-url-polyfill": "^2.0.0",
+    "react-native-web": "^0.21.0"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",

@@ -1,16 +1,16 @@
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { callPhone, openMaps, openUrl } from '../../../src/actions';
-import { useDocLive, useNow } from '../../../src/hooks';
+import { useNow } from '../../../src/hooks';
+import { useOrder } from '../../../src/queries';
 import { CATEGORY_LABEL, PREFERRED, fmtTime, localPhone, remaining, toDate } from '../../../src/labels';
 import { C } from '../../../src/theme';
-import type { WorkOrder } from '../../../src/types';
 import { Avatar, Badge, Button, Card, Empty, Icon, IconButton, Loading, Note, Row, Screen, StatusBadge, T, Timeline } from '../../../src/ui';
 
 export default function SupervisorOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow(1000);
-  const { loading, data: o } = useDocLive<WorkOrder>(id ? `workOrders/${id}` : null);
+  const { loading, data: o } = useOrder(id);
   if (loading) return <Screen title="تفاصيل البلاغ"><Loading /></Screen>;
   if (!o) return <Screen title="تفاصيل البلاغ"><Empty text="البلاغ غير موجود" /></Screen>;
 

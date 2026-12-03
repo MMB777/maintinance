@@ -1,0 +1,2 @@
+# إعداد مشروع Supabase المحلي (يُستخدم للربط والنشر من GitHub Actions فقط)
+project_id = "raza-maintenance"

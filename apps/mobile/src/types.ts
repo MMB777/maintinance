@@ -1,6 +1,5 @@
-import type { FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-
-export type Ts = FirebaseFirestoreTypes.Timestamp;
+/** وقت بصيغة ISO كما تعيده قاعدة البيانات */
+export type Ts = string;
 export type Role = 'customer' | 'technician' | 'supervisor' | 'admin';
 export type Category = 'ac' | 'electric' | 'plumbing' | 'other';
 export type OrderStatus =

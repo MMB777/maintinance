@@ -1,7 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { db, storage } from '../fb';
+import { must, supabase } from '../sb';
 
 const FIELDS = [
   { key: 'nameAr', label: 'اسم الشركة (عربي)', hint: 'يظهر في كل شاشات التطبيقين' },
@@ -22,18 +20,23 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    getDoc(doc(db, 'settings/company')).then((s) => {
-      const d = s.data() ?? {};
-      setF({ ...EMPTY, ...d, hqLat: d.hq?.lat != null ? String(d.hq.lat) : '', hqLng: d.hq?.lng != null ? String(d.hq.lng) : '' } as Form);
+    supabase.from('company_settings').select('*').eq('id', 1).maybeSingle().then(({ data: d }) => {
+      if (!d) return;
+      setF({
+        nameAr: d.name_ar, nameEn: d.name_en, tagline: d.tagline, crNumber: d.cr_number, vatNumber: d.vat_number,
+        phone: d.phone, address: d.address, logoUrl: d.logo_url,
+        hqLat: d.hq_lat != null ? String(d.hq_lat) : '', hqLng: d.hq_lng != null ? String(d.hq_lng) : '',
+      });
     });
   }, []);
 
   async function uploadLogo(file: File) {
     setBusy(true);
     try {
-      const r = ref(storage, `company/logo-${Date.now()}`);
-      await uploadBytes(r, file, { contentType: file.type });
-      const url = await getDownloadURL(r);
+      if (file.size > 5 * 1024 * 1024) throw new Error('size');
+      const path = `logo-${Date.now()}`;
+      await must(supabase.storage.from('company').upload(path, file, { contentType: file.type }));
+      const url = supabase.storage.from('company').getPublicUrl(path).data.publicUrl;
       setF((x) => ({ ...x, logoUrl: url }));
       setMsg({ ok: true, text: 'تم رفع الشعار، اضغط «حفظ» لاعتماده' });
     } catch {
@@ -49,12 +52,12 @@ export default function Settings() {
     if (f.vatNumber && !/^3\d{13}3$/.test(f.vatNumber)) return setMsg({ ok: false, text: 'الرقم الضريبي 15 رقمًا يبدأ وينتهي بالرقم 3' });
     setBusy(true);
     try {
-      const { hqLat, hqLng, ...rest } = f;
-      await setDoc(doc(db, 'settings/company'), {
-        ...rest,
-        hq: { label: 'المقر', lat: hqLat ? Number(hqLat) : null, lng: hqLng ? Number(hqLng) : null },
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
+      await must(supabase.from('company_settings').update({
+        name_ar: f.nameAr.trim(), name_en: f.nameEn.trim(), tagline: f.tagline.trim(), cr_number: f.crNumber.trim(),
+        vat_number: f.vatNumber.trim(), phone: f.phone.trim(), address: f.address.trim(), logo_url: f.logoUrl,
+        hq_lat: f.hqLat ? Number(f.hqLat) : null, hq_lng: f.hqLng ? Number(f.hqLng) : null,
+        updated_at: new Date().toISOString(),
+      }).eq('id', 1));
       setMsg({ ok: true, text: 'تم الحفظ. يظهر التغيير في التطبيقات فورًا.' });
     } catch {
       setMsg({ ok: false, text: 'تعذر الحفظ' });

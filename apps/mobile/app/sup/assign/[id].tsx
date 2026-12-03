@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { call } from '../../../src/fb';
-import { useDocLive } from '../../../src/hooks';
+import { say } from '../../../src/dialog';
 import { AVAILABILITY, CATEGORY_LABEL } from '../../../src/labels';
-import { useTechnicians } from '../../../src/queries';
+import { useOrder, useTechnicians } from '../../../src/queries';
+import { notify, rpc } from '../../../src/supabase';
 import { C } from '../../../src/theme';
-import type { Staff, WorkOrder } from '../../../src/types';
+import type { Staff } from '../../../src/types';
 import { Avatar, Badge, Button, Card, Choice, Empty, Icon, Loading, Note, Row, Screen, SwitchRow, T } from '../../../src/ui';
 
 const RANK = { available: 0, busy: 1, off: 2 } as const;
 
 export default function Assign() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: o } = useDocLive<WorkOrder>(id ? `workOrders/${id}` : null);
+  const { data: o } = useOrder(id);
   const { loading, items } = useTechnicians();
   const [onlySpecialists, setOnlySpecialists] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
@@ -30,11 +30,12 @@ export default function Assign() {
     if (!selected || !o) return;
     setBusy(true);
     try {
-      await call('dispatchOrder', { orderId: o.id, technicianId: selected, acceptMinutes: Number(minutes), notifyCustomer });
-      Alert.alert('تم التوجيه', 'أُرسلت المهمة للفني، وستصلك إشعار عند رده.');
+      await rpc('dispatch_order', { p_order: o.id, p_technician: selected, p_minutes: Number(minutes), p_notify_customer: notifyCustomer });
+      notify(o.id);
+      say('تم التوجيه', 'أُرسلت المهمة للفني، وسيصلك إشعار عند رده.');
       router.back();
     } catch (e: any) {
-      Alert.alert('تعذر التوجيه', e.message);
+      say('تعذر التوجيه', e.message);
     } finally {
       setBusy(false);
     }

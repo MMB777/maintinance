@@ -20,6 +20,8 @@ jobs:
         working-directory: apps/mobile
     env:
       APP_VARIANT: ${{ matrix.variant }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://lsovuvpvknktmhwnqkgh.supabase.co' }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,12 +36,29 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: ملف إعدادات Firebase
+      - name: ملف إعدادات الإشعارات
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -z "$GS" ]; then echo "::error::أضف السر GOOGLE_SERVICES_JSON (راجع README)"; exit 1; fi
-          printf '%s' "$GS" > google-services.json
+          if [ -n "$GS" ]; then
+            printf '%s' "$GS" > google-services.json
+          else
+            # ملف مؤقت: التطبيق يعمل كاملًا لكن دون إشعارات حتى يُضاف السر
+            echo "::warning::الإشعارات غير مفعّلة في هذا البناء (السر GOOGLE_SERVICES_JSON غير مضاف)"
+            cat > google-services.json <<'JSON'
+          {"project_info":{"project_number":"000000000000","project_id":"raza-placeholder","storage_bucket":"raza-placeholder.appspot.com"},
+           "client":[
+            {"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000001","android_client_info":{"package_name":"com.mbilal.maintenance.customer"}},
+             "oauth_client":[],"api_key":[{"current_key":"AIzaSyA-placeholder-key-000000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},
+            {"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000002","android_client_info":{"package_name":"com.mbilal.maintenance.staff"}},
+             "oauth_client":[],"api_key":[{"current_key":"AIzaSyA-placeholder-key-000000000000000"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}
+           ],"configuration_version":"1"}
+          JSON
+          fi
+
+      - name: التحقق من الإعدادات
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then echo "::error::أضف المتغير SUPABASE_ANON_KEY في إعدادات GitHub (Variables)"; exit 1; fi
 
       - run: npm ci
 

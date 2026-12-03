@@ -15,3 +15,5 @@ GoogleService-Info.plist
 !apps/mobile/android/app/debug.keystore
 service-account*.json
 .env*
+apps/mobile/dist-customer/
+apps/mobile/dist-staff/

@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { addDoc, collection, deleteDoc, doc, query, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { db } from '../fb';
+import { fetchServices } from '../rows';
+import { must, supabase } from '../sb';
 import { CATEGORIES, CATEGORY_LABEL } from '../labels';
 import type { Service } from '../types';
-import { useCol } from '../useCol';
+import { useTable } from '../useTable';
 
 const EMPTY = { nameAr: '', category: 'ac', price: '', unit: 'خدمة' };
 
 export default function Services() {
-  const { items } = useCol<Service>(() => query(collection(db, 'services')));
+  const { items } = useTable<Service>('services', fetchServices);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const sorted = [...items].sort((a, b) => a.category.localeCompare(b.category) || a.nameAr.localeCompare(b.nameAr, 'ar'));
@@ -18,11 +18,16 @@ export default function Services() {
     const price = Number(form.price);
     if (!form.nameAr.trim() || !(price >= 0)) return setError('أدخل اسم الخدمة وسعرًا صحيحًا');
     setError('');
-    await addDoc(collection(db, 'services'), { nameAr: form.nameAr.trim(), category: form.category, price, unit: form.unit.trim() || 'خدمة', active: true, updatedAt: serverTimestamp() });
-    setForm(EMPTY);
+    try {
+      await must(supabase.from('services').insert({ name_ar: form.nameAr.trim(), category: form.category, price, unit: form.unit.trim() || 'خدمة', active: true }));
+      setForm(EMPTY);
+    } catch (err: any) {
+      setError(err.message);
+    }
   }
 
-  const patch = (id: string, data: Partial<Service>) => updateDoc(doc(db, 'services', id), { ...data, updatedAt: serverTimestamp() });
+  const patch = (id: string, data: { price?: number; active?: boolean }) =>
+    must(supabase.from('services').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id)).catch((err) => setError(err.message));
 
   return (
     <>
@@ -50,7 +55,7 @@ export default function Services() {
                 <td><input type="number" min="0" step="0.01" defaultValue={s.price} dir="ltr" style={{ width: 110 }} onBlur={(e) => Number(e.target.value) !== s.price && patch(s.id, { price: Number(e.target.value) })} /></td>
                 <td>{s.unit}</td>
                 <td><button className={`btn small ${s.active ? 'outline' : 'danger'}`} onClick={() => patch(s.id, { active: !s.active })}>{s.active ? 'مفعّلة' : 'موقوفة'}</button></td>
-                <td><button className="btn small danger" onClick={() => confirm(`حذف «${s.nameAr}»؟`) && deleteDoc(doc(db, 'services', s.id))}>حذف</button></td>
+                <td><button className="btn small danger" onClick={() => confirm(`حذف «${s.nameAr}»؟`) && must(supabase.from('services').delete().eq('id', s.id)).catch((err) => setError(err.message))}>حذف</button></td>
               </tr>
             ))}
           </tbody>

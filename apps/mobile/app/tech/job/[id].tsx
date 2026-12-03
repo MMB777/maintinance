@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Alert, Image, Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { callPhone, openMaps, openUrl } from '../../../src/actions';
-import { call } from '../../../src/fb';
-import { useDocLive, useNow } from '../../../src/hooks';
+import { say } from '../../../src/dialog';
+import { useNow } from '../../../src/hooks';
+import { useOrder } from '../../../src/queries';
+import { notify, rpc } from '../../../src/supabase';
 import { CATEGORY_LABEL, PREFERRED, localPhone, remaining } from '../../../src/labels';
 import { C } from '../../../src/theme';
-import type { WorkOrder } from '../../../src/types';
 import { Avatar, Badge, Button, Card, Choice, Empty, Icon, IconButton, Loading, Note, Row, Screen, T, Timeline } from '../../../src/ui';
 
 const REASONS = ['بعيد عن الموقع', 'مشغول بمهمة أخرى', 'خارج تخصصي', 'ظرف طارئ'];
@@ -14,7 +15,7 @@ const REASONS = ['بعيد عن الموقع', 'مشغول بمهمة أخرى',
 export default function TechJob() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow(1000);
-  const { loading, data: o } = useDocLive<WorkOrder>(id ? `workOrders/${id}` : null);
+  const { loading, data: o } = useOrder(id);
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
@@ -29,10 +30,12 @@ export default function TechJob() {
   async function respond(accept: boolean, reason = '') {
     setBusy(accept ? 'accept' : 'decline');
     try {
-      await call('respondToOrder', { orderId: o!.id, accept, reason });
-      if (!accept) Alert.alert('تم إبلاغ المشرف باعتذارك');
+      const r = await rpc<string>('respond_to_order', { p_order: o!.id, p_accept: accept, p_reason: reason });
+      notify(o!.id);
+      if (r === 'declined') say('تم إبلاغ المشرف باعتذارك');
+      else if (r === 'expired') say('انتهت مهلة القبول', 'أُعيدت المهمة للمشرف لتوجيهها لفني آخر.');
     } catch (e: any) {
-      Alert.alert('تعذر إرسال الرد', e.message);
+      say('تعذر إرسال الرد', e.message);
     } finally {
       setBusy(null);
     }

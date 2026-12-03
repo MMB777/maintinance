@@ -1,93 +1,114 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { getIdTokenResult, onAuthStateChanged, signOut, type FirebaseAuthTypes } from '@react-native-firebase/auth';
-import { doc, onSnapshot } from '@react-native-firebase/firestore';
-import { auth, db } from './fb';
-import { listenForeground, registerPush, unregisterPush, type PushTarget } from './push';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { toCustomer, toStaff } from './rows';
+import { listenForeground, registerPush, unregisterPush } from './push';
+import { supabase } from './supabase';
 import type { Customer, Role, Staff } from './types';
+
+export interface AppUser {
+  uid: string;
+  /** بصيغة +9665XXXXXXXX للعملاء */
+  phoneNumber: string | null;
+}
 
 interface AuthState {
   /** اكتمل التحقق من الدخول وقراءة ملف المستخدم */
   ready: boolean;
-  user: FirebaseAuthTypes.User | null;
+  user: AppUser | null;
   role: Role | null;
   staff: Staff | null;
   customer: Customer | null;
+  /** إعادة قراءة ملف المستخدم بعد تعديله */
+  refreshProfile: () => Promise<void>;
   signOutApp: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthState>({
-  ready: false, user: null, role: null, staff: null, customer: null, signOutApp: async () => {},
+  ready: false, user: null, role: null, staff: null, customer: null, refreshProfile: async () => {}, signOutApp: async () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
-  const [role, setRole] = useState<Role | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [role, setRole] = useState<Role | null>(null);
   const [staff, setStaff] = useState<Staff | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
 
-  useEffect(
-    () =>
-      onAuthStateChanged(auth, async (u) => {
-        setProfileReady(false);
-        setUser(u);
-        if (!u) {
-          setRole(null);
-          setAuthReady(true);
-          return;
-        }
-        try {
-          // تحديث الرمز لقراءة أحدث صلاحية حددتها الإدارة
-          const t = await getIdTokenResult(u, true);
-          const r = t.claims.role as string | undefined;
-          setRole(r === 'technician' || r === 'supervisor' || r === 'admin' ? r : 'customer');
-        } catch {
-          setRole('customer');
-        }
-        setAuthReady(true);
-      }),
-    [],
-  );
-
-  const target: PushTarget | null = useMemo(() => {
-    if (!user || !role) return null;
-    if (role === 'customer') return user.phoneNumber ? { col: 'customers', id: user.phoneNumber } : null;
-    return { col: 'staff', id: user.uid };
-  }, [user, role]);
-
-  // متابعة ملف المستخدم
+  // حالة الدخول (لا تُستدعى قاعدة البيانات داخل هذا المستمع)
   useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user;
+      const next: AppUser | null = u ? { uid: u.id, phoneNumber: u.phone ? `+${u.phone.replace(/^\+/, '')}` : null } : null;
+      setUser((prev) => (prev?.uid === next?.uid && prev?.phoneNumber === next?.phoneNumber ? prev : next));
+      setAuthReady(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  // ملف المستخدم: موظف من جدول الموظفين، وإلا فهو عميل
+  useEffect(() => {
+    setRole(null);
     setStaff(null);
     setCustomer(null);
-    if (!target) {
+    if (!user) {
       setProfileReady(true);
       return;
     }
-    return onSnapshot(
-      doc(db, target.col, target.id),
-      (s) => {
-        const data = s.exists() ? { id: s.id, ...s.data() } : null;
-        if (target.col === 'staff') setStaff(data as Staff | null);
-        else setCustomer(data as Customer | null);
+    setProfileReady(false);
+    let alive = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      try {
+        const p = await supabase.from('profiles').select('*').eq('id', user.uid).maybeSingle();
+        if (p.error) throw p.error;
+        let c: Customer | null = null;
+        if (!(p.data && p.data.active) && user.phoneNumber) {
+          const r = await supabase.from('customers').select('*').eq('phone', user.phoneNumber).maybeSingle();
+          if (r.error) throw r.error;
+          c = r.data ? toCustomer(r.data) : null;
+        }
+        if (!alive) return;
+        const isStaff = !!(p.data && p.data.active);
+        setStaff(isStaff ? toStaff(p.data!) : null);
+        setRole(isStaff ? (p.data!.role as Role) : 'customer');
+        setCustomer(c);
         setProfileReady(true);
-      },
-      () => setProfileReady(true),
+      } catch {
+        // انقطاع الإنترنت: إعادة المحاولة بعد قليل
+        if (alive) retry = setTimeout(load, 3000);
+      }
+    };
+    loadRef.current = load;
+    load();
+    let ch = supabase.channel(`me-${user.uid}`).on(
+      'postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${user.uid}` }, () => load(),
     );
-  }, [target]);
+    if (user.phoneNumber) {
+      ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'customers', filter: `phone=eq.${user.phoneNumber}` }, () => load());
+    }
+    ch.subscribe();
+    return () => {
+      alive = false;
+      clearTimeout(retry);
+      supabase.removeChannel(ch);
+    };
+  }, [user]);
 
   // الإشعارات: تُسجَّل بعد وجود ملف المستخدم
   const hasProfile = !!(staff || customer);
   useEffect(() => {
-    if (!target || !hasProfile) return;
+    if (!user || !hasProfile) return;
     let unsubRefresh: (() => void) | undefined;
-    registerPush(target).then((u) => (unsubRefresh = u));
+    registerPush().then((u) => (unsubRefresh = u));
     const unsubMsg = listenForeground();
     return () => {
       unsubRefresh?.();
       unsubMsg();
     };
-  }, [target, hasProfile]);
+  }, [user, hasProfile]);
+
+  const refreshProfile = useCallback(() => loadRef.current(), []);
 
   const value: AuthState = {
     ready: authReady && (!user || profileReady),
@@ -95,9 +116,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role,
     staff,
     customer,
+    refreshProfile,
     signOutApp: async () => {
-      if (target) await unregisterPush(target);
-      await signOut(auth);
+      await unregisterPush();
+      await supabase.auth.signOut();
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

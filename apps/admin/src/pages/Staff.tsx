@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { collection, query } from 'firebase/firestore';
-import { call, db } from '../fb';
+import { fetchStaff } from '../rows';
+import { staffAdmin } from '../sb';
 import { AVAILABILITY, CATEGORIES, CATEGORY_LABEL, ROLE_LABEL, localPhone } from '../labels';
 import type { StaffMember } from '../types';
-import { useCol } from '../useCol';
+import { useTable } from '../useTable';
 
 const EMPTY = { empId: '', name: '', phone: '', role: 'technician', specialties: [] as string[], password: '' };
 
@@ -21,7 +21,7 @@ function Specialties({ value, onChange }: { value: string[]; onChange: (v: strin
 }
 
 export default function Staff() {
-  const { items } = useCol<StaffMember>(() => query(collection(db, 'staff')));
+  const { items } = useTable<StaffMember>('profiles', fetchStaff);
   const [form, setForm] = useState(EMPTY);
   const [edit, setEdit] = useState<(StaffMember & { password?: string }) | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -45,13 +45,13 @@ export default function Staff() {
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (await run(() => call('createStaff', form), `تم إنشاء حساب ${form.name}`)) setForm(EMPTY);
+    if (await run(() => staffAdmin({ action: 'create', ...form }), `تم إنشاء حساب ${form.name}`)) setForm(EMPTY);
   }
 
   async function saveEdit() {
     if (!edit) return;
     const { id, name, phone, role, specialties, active, password } = edit;
-    if (await run(() => call('updateStaff', { uid: id, name, phone, role, specialties, active, ...(password ? { password } : {}) }), 'تم حفظ التعديلات')) setEdit(null);
+    if (await run(() => staffAdmin({ action: 'update', uid: id, name, phone, role, specialties, active, ...(password ? { password } : {}) }), 'تم حفظ التعديلات')) setEdit(null);
   }
 
   return (

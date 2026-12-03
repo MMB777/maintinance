@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { router } from 'expo-router';
-import { signInWithEmailAndPassword, signInWithPhoneNumber } from '@react-native-firebase/auth';
-import { auth, authError } from '../src/fb';
+import { authError, supabase } from '../src/supabase';
 import { useCompany } from '../src/company';
 import { VARIANT, staffEmail } from '../src/config';
 import { normPhone } from '../src/labels';
@@ -25,8 +24,9 @@ export default function Login() {
     setError(null);
     setBusy(true);
     try {
+      const { error: err } = await supabase.auth.signInWithOtp({ phone: p });
+      if (err) throw err;
       otpSession.phone = p;
-      otpSession.confirmation = await signInWithPhoneNumber(auth, p);
       router.push('/otp');
     } catch (e) {
       setError(authError(e));
@@ -40,7 +40,8 @@ export default function Login() {
     setError(null);
     setBusy(true);
     try {
-      await signInWithEmailAndPassword(auth, staffEmail(empId), password);
+      const { error: err } = await supabase.auth.signInWithPassword({ email: staffEmail(empId), password });
+      if (err) throw err;
       router.replace('/');
     } catch (e) {
       setError(authError(e));

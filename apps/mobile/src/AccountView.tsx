@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
-import { doc, serverTimestamp, updateDoc } from '@react-native-firebase/firestore';
-import { call, db } from './fb';
+import { confirmAsk, say } from './dialog';
+import { rpc, supabase } from './supabase';
 import { useAuth } from './auth';
 import { useCompany } from './company';
 import { APP_VERSION } from './config';
@@ -11,7 +11,7 @@ import { C } from './theme';
 import { Avatar, Button, Card, Field, InfoRow, Screen, T } from './ui';
 
 export function AccountView() {
-  const { role, staff, customer, user, signOutApp } = useAuth();
+  const { role, staff, customer, user, signOutApp, refreshProfile } = useAuth();
   const company = useCompany();
   const [name, setName] = useState(customer?.name ?? '');
   const [saving, setSaving] = useState(false);
@@ -21,10 +21,12 @@ export function AccountView() {
     if (!customer || name.trim().length < 2) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, 'customers', customer.id), { name: name.trim(), updatedAt: serverTimestamp() });
-      Alert.alert('تم الحفظ');
+      const { error } = await supabase.from('customers').update({ name: name.trim(), updated_at: new Date().toISOString() }).eq('phone', customer.phone);
+      if (error) throw error;
+      await refreshProfile();
+      say('تم الحفظ');
     } catch {
-      Alert.alert('تعذر الحفظ');
+      say('تعذر الحفظ');
     } finally {
       setSaving(false);
     }
@@ -35,27 +37,21 @@ export function AccountView() {
     router.replace('/');
   }
 
-  function deleteAccount() {
-    Alert.alert(
+  async function deleteAccount() {
+    const ok = await confirmAsk(
       'حذف الحساب',
       'سيُحذف حسابك وبياناتك الشخصية. تبقى البلاغات والفواتير السابقة محفوظة لدى الشركة لأنها سجلات نظامية.',
-      [
-        { text: 'تراجع', style: 'cancel' },
-        {
-          text: 'حذف نهائيًا',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await call('deleteMyAccount', {});
-              await signOutApp().catch(() => {});
-              router.replace('/');
-            } catch (e: any) {
-              Alert.alert('تعذر الحذف', e.message);
-            }
-          },
-        },
-      ],
+      'حذف نهائيًا',
+      true,
     );
+    if (!ok) return;
+    try {
+      await rpc('delete_my_account');
+      await signOutApp().catch(() => {});
+      router.replace('/');
+    } catch (e: any) {
+      say('تعذر الحذف', e.message);
+    }
   }
 
   return (

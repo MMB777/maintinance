@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { auth, db, firebaseConfig } from './fb';
+import type { User } from '@supabase/supabase-js';
+import { configured, supabase } from './sb';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
@@ -25,28 +24,44 @@ export default function App() {
   const [company, setCompany] = useState('لوحة الإدارة');
   const [page, setPage] = useState<string>(() => location.hash.slice(1) || 'dashboard');
 
-  useEffect(
-    () =>
-      onAuthStateChanged(auth, async (u) => {
-        if (u) {
-          const t = await u.getIdTokenResult(true);
-          setIsAdmin(t.claims.role === 'admin');
-        }
-        setUser(u);
-      }),
-    [],
-  );
-  useEffect(() => onSnapshot(doc(db, 'settings/company'), (s) => s.exists() && setCompany((s.get('nameAr') as string) || 'لوحة الإدارة'), () => {}), []);
+  // حالة الدخول (لا تُستدعى قاعدة البيانات داخل المستمع نفسه)
+  const [session, setSession] = useState<User | null | undefined>(undefined);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession((prev) => (prev?.id === s?.user.id && prev !== undefined ? prev : s?.user ?? null)));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  // صلاحية المدير من جدول الموظفين
+  useEffect(() => {
+    if (session === undefined) return;
+    if (!session) {
+      setIsAdmin(false);
+      setUser(null);
+      return;
+    }
+    supabase.from('profiles').select('role, active').eq('id', session.id).maybeSingle().then(({ data }) => {
+      setIsAdmin(!!data && data.active && data.role === 'admin');
+      setUser(session);
+    });
+  }, [session]);
+  useEffect(() => {
+    const load = () =>
+      supabase.from('company_settings').select('name_ar').eq('id', 1).maybeSingle().then(({ data }) => data?.name_ar && setCompany(data.name_ar));
+    load();
+    const ch = supabase.channel('admin-company').on('postgres_changes', { event: '*', schema: 'public', table: 'company_settings' }, load).subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, []);
   useEffect(() => {
     location.hash = page;
     document.title = `${company} — لوحة الإدارة`;
   }, [page, company]);
 
-  if (!firebaseConfig) {
+  if (!configured) {
     return (
       <div className="login"><div className="card">
-        <h2>لم تُضبط إعدادات Firebase</h2>
-        <p className="muted">أضف السر FIREBASE_WEB_CONFIG في GitHub ثم أعد تشغيل النشر (راجع ملف README).</p>
+        <h2>اللوحة غير مربوطة بقاعدة البيانات بعد</h2>
+        <p className="muted">أضف المتغير SUPABASE_ANON_KEY في إعدادات GitHub ثم أعد تشغيل النشر (راجع ملف README).</p>
       </div></div>
     );
   }
@@ -57,7 +72,7 @@ export default function App() {
       <div className="login"><div className="card">
         <h2>هذه اللوحة لمدير النظام فقط</h2>
         <p className="muted">حسابك لا يملك صلاحية الإدارة.</p>
-        <button className="btn outline" onClick={() => signOut(auth)}>تسجيل الخروج</button>
+        <button className="btn outline" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </div></div>
     );
   }
@@ -73,7 +88,7 @@ export default function App() {
           </button>
         ))}
         <div className="spacer" />
-        <button onClick={() => signOut(auth)}>تسجيل الخروج</button>
+        <button onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
       </nav>
       <main className="main">{current.el}</main>
     </div>

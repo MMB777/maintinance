@@ -1,7 +1,7 @@
 import { Image, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { callPhone, openUrl } from '../../../src/actions';
-import { useDocLive } from '../../../src/hooks';
+import { useOrder } from '../../../src/queries';
 import { CATEGORY_LABEL, PREFERRED, fmtDate, fmtTime, toDate } from '../../../src/labels';
 import { C } from '../../../src/theme';
 import type { WorkOrder } from '../../../src/types';
@@ -17,7 +17,7 @@ function stepOf(o: WorkOrder) {
 
 export default function CustomerOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { loading, data: o } = useDocLive<WorkOrder>(id ? `workOrders/${id}` : null);
+  const { loading, data: o } = useOrder(id);
   if (loading) return <Screen title="تفاصيل البلاغ"><Loading /></Screen>;
   if (!o) return <Screen title="تفاصيل البلاغ"><Empty text="البلاغ غير موجود" /></Screen>;
   const step = stepOf(o);

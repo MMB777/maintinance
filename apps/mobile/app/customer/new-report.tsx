@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { arrayUnion, doc, serverTimestamp, updateDoc } from '@react-native-firebase/firestore';
-import { getDownloadURL, putFile, ref } from '@react-native-firebase/storage';
-import { call, db, storage } from '../../src/fb';
+import { say } from '../../src/dialog';
+import { notify, rpc, supabase, uploadPhoto } from '../../src/supabase';
 import { useAuth } from '../../src/auth';
 import { CATEGORIES, CATEGORY_ICON, CATEGORY_LABEL, PREFERRED } from '../../src/labels';
 import { C } from '../../src/theme';
@@ -33,7 +32,7 @@ export default function NewReport() {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
-        Alert.alert('الموقع', 'اسمح للتطبيق بالوصول للموقع، أو اكتب العنوان يدويًا.');
+        say('الموقع', 'اسمح للتطبيق بالوصول للموقع، أو اكتب العنوان يدويًا.');
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
@@ -48,7 +47,7 @@ export default function NewReport() {
         // العنوان النصي اختياري
       }
     } catch {
-      Alert.alert('الموقع', 'تعذر تحديد موقعك، تأكد من تشغيل GPS.');
+      say('الموقع', 'تعذر تحديد موقعك، تأكد من تشغيل GPS.');
     } finally {
       setLocating(false);
     }
@@ -62,19 +61,18 @@ export default function NewReport() {
     if (res.canceled || !res.assets?.[0] || !user) return;
     setUploading(true);
     try {
-      const path = `uploads/${user.uid}/${Date.now()}.jpg`;
-      const r = ref(storage, path);
-      await putFile(r, res.assets[0].uri, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(r);
-      setPhotos((p) => [...p, { path, url }]);
+      const photo = await uploadPhoto(res.assets[0].uri, user.uid);
+      setPhotos((p) => [...p, photo]);
     } catch {
-      Alert.alert('الصور', 'تعذر رفع الصورة، حاول مرة أخرى.');
+      say('الصور', 'تعذر رفع الصورة، حاول مرة أخرى.');
     } finally {
       setUploading(false);
     }
   }
 
   function pickPhoto() {
+    // المتصفح يعرض الكاميرا والمعرض معًا في نافذة اختيار الملف
+    if (Platform.OS === 'web') return addPhoto('library');
     Alert.alert('إضافة صورة', '', [
       { text: 'الكاميرا', onPress: () => addPhoto('camera') },
       { text: 'المعرض', onPress: () => addPhoto('library') },
@@ -89,20 +87,19 @@ export default function NewReport() {
     setError(null);
     setBusy(true);
     try {
-      const res = await call<{ id: string; number: string }>('submitReport', {
+      const res = await rpc<{ id: string; number: string }>('submit_report', { p: {
         category,
         description: description.trim(),
         priority: urgent ? 'urgent' : 'normal',
         preferredTime: preferred,
         location: { text: address.trim(), lat: coords?.lat ?? null, lng: coords?.lng ?? null },
         photos,
-      });
+      } });
+      notify(res.id);
       // حفظ العنوان لاستخدامه لاحقًا
       if (customer && !customer.addresses?.some((a) => a.text === address.trim()) && (customer.addresses?.length ?? 0) < 5) {
-        updateDoc(doc(db, 'customers', customer.id), {
-          addresses: arrayUnion({ label: 'عنوان', text: address.trim(), lat: coords?.lat ?? null, lng: coords?.lng ?? null }),
-          updatedAt: serverTimestamp(),
-        }).catch(() => {});
+        const addresses = [...(customer.addresses ?? []), { label: 'عنوان', text: address.trim(), lat: coords?.lat ?? null, lng: coords?.lng ?? null }];
+        supabase.from('customers').update({ addresses, updated_at: new Date().toISOString() }).eq('phone', customer.phone).then(() => {}, () => {});
       }
       router.replace({ pathname: '/customer/report-sent', params: res });
     } catch (e: any) {

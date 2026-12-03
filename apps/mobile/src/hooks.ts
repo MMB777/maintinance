@@ -1,39 +1,44 @@
 import { useEffect, useState } from 'react';
-import { doc, onSnapshot, type FirebaseFirestoreTypes } from '@react-native-firebase/firestore';
-import { db } from './fb';
+import { AppState } from 'react-native';
+import { friendly, supabase } from './supabase';
 
-type Q = FirebaseFirestoreTypes.Query;
+let seq = 0;
 
-/** قائمة مباشرة من قاعدة البيانات تتحدث تلقائيًا */
-export function useLive<T>(make: () => Q | null, deps: unknown[]) {
+/**
+ * قائمة تتحدث تلقائيًا: تُقرأ ثم يُعاد قراءتها عند أي تغيير على الجدول،
+ * وعند عودة التطبيق للواجهة. قاعدة البيانات لا ترسل إلا ما يحق للمستخدم رؤيته.
+ */
+export function useLive<T>(table: string, fetcher: (() => Promise<T[]>) | null, deps: unknown[], filter?: string) {
   const [state, setState] = useState<{ loading: boolean; items: T[]; error: string | null }>({ loading: true, items: [], error: null });
   useEffect(() => {
-    const q = make();
-    if (!q) {
+    if (!fetcher) {
       setState({ loading: false, items: [], error: null });
       return;
     }
-    return onSnapshot(
-      q,
-      (s) => setState({ loading: false, items: s.docs.map((d: FirebaseFirestoreTypes.QueryDocumentSnapshot) => ({ id: d.id, ...d.data() }) as T), error: null }),
-      (e) => setState({ loading: false, items: [], error: e.message }),
-    );
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      fetcher()
+        .then((items) => alive && setState({ loading: false, items, error: null }))
+        .catch((e) => alive && setState((s) => ({ ...s, loading: false, error: friendly(e) })));
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 250);
+    };
+    load();
+    const ch = supabase
+      .channel(`live-${table}-${++seq}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, later)
+      .subscribe((status) => status === 'SUBSCRIBED' && later());
+    const app = AppState.addEventListener('change', (s) => s === 'active' && later());
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      app.remove();
+      supabase.removeChannel(ch);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return state;
-}
-
-/** مستند واحد يتحدث تلقائيًا */
-export function useDocLive<T>(path: string | null) {
-  const [state, setState] = useState<{ loading: boolean; data: T | null }>({ loading: true, data: null });
-  useEffect(() => {
-    if (!path) return;
-    return onSnapshot(
-      doc(db, path),
-      (s) => setState({ loading: false, data: s.exists() ? ({ id: s.id, ...s.data() } as T) : null }),
-      () => setState({ loading: false, data: null }),
-    );
-  }, [path]);
   return state;
 }
 

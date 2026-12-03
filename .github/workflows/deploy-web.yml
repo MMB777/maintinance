@@ -1,0 +1,88 @@
+name: نشر الواجهات على Cloudflare
+
+# ثلاث واجهات ويب: تطبيق العملاء، وتطبيق الموظفين، ولوحة الإدارة
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/**', '.github/workflows/deploy-web.yml']
+
+concurrency: web
+
+jobs:
+  web:
+    name: واجهة ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: customer
+            project: raza-maint-customer
+            app: apps/mobile
+            out: apps/mobile/dist-customer
+          - target: staff
+            project: raza-maint-staff
+            app: apps/mobile
+            out: apps/mobile/dist-staff
+          - target: admin
+            project: raza-maint-admin
+            app: apps/admin
+            out: apps/admin/dist
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://lsovuvpvknktmhwnqkgh.supabase.co' }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: التحقق من الإعدادات
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then echo "::error::أضف المتغير SUPABASE_ANON_KEY في إعدادات GitHub (Variables)"; exit 1; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: تثبيت الحزم
+        working-directory: ${{ matrix.app }}
+        run: npm ci
+
+      - name: بناء تطبيق الويب
+        if: matrix.target != 'admin'
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: ${{ matrix.target }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}
+        run: npx expo export -p web --clear --output-dir dist-${{ matrix.target }}
+
+      - name: بناء لوحة الإدارة
+        if: matrix.target == 'admin'
+        working-directory: apps/admin
+        env:
+          VITE_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}
+        run: |
+          mkdir -p public/fonts
+          cp ../mobile/assets/fonts/*.otf public/fonts/ 2>/dev/null || true
+          npm run build
+
+      - name: توجيه الصفحات للتطبيق
+        run: printf '/* /index.html 200\n' > ${{ matrix.out }}/_redirects
+
+      - name: النشر على Cloudflare Pages
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::لم يُنشر: أضف السرين CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID"; exit 0
+          fi
+          npx -y wrangler@4 pages project create "${{ matrix.project }}" --production-branch main >/dev/null 2>&1 || true
+          npx -y wrangler@4 pages deploy "${{ matrix.out }}" --project-name "${{ matrix.project }}" --branch main --commit-dirty=true | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' deploy.log | tail -1)
+          echo "### ${{ matrix.target }}: https://${{ matrix.project }}.pages.dev" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$url" ] && echo "رابط هذا الإصدار: $url" >> "$GITHUB_STEP_SUMMARY"
+          exit 0

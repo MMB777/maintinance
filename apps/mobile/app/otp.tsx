@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { signInWithPhoneNumber } from '@react-native-firebase/auth';
-import { auth, authError } from '../src/fb';
+import { authError, supabase } from '../src/supabase';
 import { useAuth } from '../src/auth';
 import { maskPhone } from '../src/labels';
 import { otpSession } from '../src/otpSession';
@@ -16,7 +15,7 @@ export default function Otp() {
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(60);
 
-  // التحقق التلقائي من الرسالة في أندرويد يسجّل الدخول مباشرة
+  // بعد نجاح التحقق تنتقل الشاشة تلقائيًا
   useEffect(() => {
     if (user) router.replace('/');
   }, [user]);
@@ -29,11 +28,12 @@ export default function Otp() {
 
   async function confirm(value = code) {
     if (value.length !== 6) return setError('أدخل الرمز المكوّن من 6 أرقام');
-    if (!otpSession.confirmation) return setError('اطلب رمزًا جديدًا');
+    if (!otpSession.phone) return setError('ارجع وأدخل رقم الجوال');
     setError(null);
     setBusy(true);
     try {
-      await otpSession.confirmation.confirm(value);
+      const { error: err } = await supabase.auth.verifyOtp({ phone: otpSession.phone, token: value, type: 'sms' });
+      if (err) throw err;
       router.replace('/');
     } catch (e) {
       setError(authError(e));
@@ -45,7 +45,8 @@ export default function Otp() {
   async function resend() {
     setError(null);
     try {
-      otpSession.confirmation = await signInWithPhoneNumber(auth, otpSession.phone, undefined, true);
+      const { error: err } = await supabase.auth.signInWithOtp({ phone: otpSession.phone });
+      if (err) throw err;
       setWait(60);
     } catch (e) {
       setError(authError(e));
