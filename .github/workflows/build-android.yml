@@ -20,8 +20,10 @@ jobs:
         working-directory: apps/mobile
     env:
       APP_VARIANT: ${{ matrix.variant }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://lsovuvpvknktmhwnqkgh.supabase.co' }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'lsovuvpvnkntmhwnqkgh' }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,9 +58,8 @@ jobs:
           JSON
           fi
 
-      - name: التحقق من الإعدادات
-        run: |
-          if [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then echo "::error::أضف المتغير SUPABASE_ANON_KEY في إعدادات GitHub (Variables)"; exit 1; fi
+      - name: عنوان المشروع ومفتاحه العام
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/public-key.sh"
 
       - run: npm ci
 

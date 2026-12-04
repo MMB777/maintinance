@@ -36,9 +36,10 @@
 | سر | `SEED_PASSWORD` | كلمة مرور تختارها لحسابات البداية، 8 أحرف على الأقل |
 | سر | `CLOUDFLARE_API_TOKEN` | رمز من حساب Cloudflare بصلاحية Pages |
 | سر | `CLOUDFLARE_ACCOUNT_ID` | رقم حساب Cloudflare |
-| متغير عام | `SUPABASE_ANON_KEY` | المفتاح العام في Supabase (anon / publishable) |
 | سر اختياري | `GOOGLE_SERVICES_JSON` | ملف Firebase لتطبيقات أندرويد، للإشعارات |
 | سر اختياري | `FIREBASE_SERVICE_ACCOUNT` | ملف حساب الخدمة في Firebase، لإرسال الإشعارات |
+
+المفتاح العام وعنوان المشروع يجلبهما سير العمل تلقائيًا بالرمز الشخصي، فلا حاجة لإضافتهما.
 
 ثم بالترتيب في تبويب Actions:
 
