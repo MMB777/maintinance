@@ -36,7 +36,7 @@ jobs:
         run: supabase link --project-ref "$PROJECT_REF"
 
       - name: رفع الجداول وقواعد الحماية
-        run: supabase db push --yes
+        run: supabase db push --linked --yes
 
       - name: أسرار دوال الخادم
         env:
