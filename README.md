@@ -32,7 +32,6 @@
 | النوع | الاسم | من أين |
 |---|---|---|
 | سر | `SUPABASE_ACCESS_TOKEN` | رمز شخصي من حساب Supabase |
-| سر | `SUPABASE_DB_PASSWORD` | كلمة مرور قاعدة البيانات في Supabase |
 | سر | `SEED_PASSWORD` | كلمة مرور تختارها لحسابات البداية، 8 أحرف على الأقل |
 | سر | `CLOUDFLARE_API_TOKEN` | رمز من حساب Cloudflare بصلاحية Pages |
 | سر | `CLOUDFLARE_ACCOUNT_ID` | رقم حساب Cloudflare |
